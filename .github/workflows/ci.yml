@@ -73,12 +73,74 @@ jobs:
           command: npm test
       - run: sudo apt-get install -y libgtk2.0-0
         if: runner.os == 'Linux'
+      # Standalone repro for electron/electron#55368: Electron's default app
+      # with a file:// page, without testem. testem's Electron launches hang
+      # while the integration tests run, so the repro keeps launching in the
+      # background during them, and runs again afterwards. The variants move
+      # step by step toward testem's setup.
+      - name: Install Electron standalone repro
+        if: runner.os == 'macOS'
+        working-directory: .github/electron-55368-repro
+        run: |
+          npm install
+          npx install-electron
+      - name: Start Electron standalone repro in the background
+        if: runner.os == 'macOS'
+        working-directory: .github/electron-55368-repro
+        env:
+          VARIANT: bare
+          RUNS: 1000
+          STOP_FILE: ${{ runner.temp }}/repro-during.stop
+          ON_HANG: poke
+          SAMPLE_ON_HANG: '1'
+          ELECTRON_LOG_DIR: ${{ runner.temp }}/electron-logs/repro-during
+        run: |
+          nohup sh -c 'node run.js; echo $? > "$RUNNER_TEMP/repro-during.exit"' > "$RUNNER_TEMP/repro-during.log" 2>&1 &
       - name: npm run integration
         uses: GabrielBB/xvfb-action@v1.7
         env:
           ELECTRON_LOG_DIR: ${{ runner.os == 'macOS' && format('{0}/electron-logs', runner.temp) || '' }}
         with:
           run: npm run integration
+      # Fails if any background launch hung. A hang in progress takes up to
+      # ~90s to finish (wait, pokes, samples).
+      - name: 'Electron standalone repro: during integration'
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          touch "$RUNNER_TEMP/repro-during.stop"
+          for i in $(seq 1 120); do
+            [ -f "$RUNNER_TEMP/repro-during.exit" ] && break
+            sleep 1
+          done
+          grep -v '^\[[0-9]*:' "$RUNNER_TEMP/repro-during.log" || true
+          exit "$(cat "$RUNNER_TEMP/repro-during.exit" 2>/dev/null || echo 1)"
+      - name: 'Electron standalone repro: bare page'
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        working-directory: .github/electron-55368-repro
+        env:
+          VARIANT: bare
+          RUNS: 3
+          ON_HANG: poke
+          SAMPLE_ON_HANG: '1'
+          ELECTRON_LOG_DIR: ${{ runner.temp }}/electron-logs/repro
+        run: node run.js
+      - name: 'Electron standalone repro: testem-like page'
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        working-directory: .github/electron-55368-repro
+        env:
+          VARIANT: testem
+          RUNS: 3
+          ON_HANG: poke
+          SAMPLE_ON_HANG: '1'
+          ELECTRON_LOG_DIR: ${{ runner.temp }}/electron-logs/repro
+        run: node run.js
+      # Control: is the runner still affected after the repro steps?
+      - name: Electron testem example again
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        working-directory: examples/electron
+        env:
+          ELECTRON_LOG_DIR: ${{ runner.temp }}/electron-logs/rerun
+        run: node ../../testem.js ci -P 10
       # The Electron example sometimes hangs at startup on macOS runners
       # without printing anything. Show what the system was doing.
       - name: macOS diagnostics
@@ -93,7 +155,7 @@ jobs:
           done
           /usr/bin/log show --last 15m --style compact --predicate 'process == "syspolicyd" OR process == "XProtectPluginService" OR process == "amfid" OR process == "tccd" OR process == "nehelper" OR process BEGINSWITH "Electron"' | tail -n 800
       - name: Upload Electron logs
-        if: failure() && runner.os == 'macOS'
+        if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@v7
         with:
           name: electron-logs-macos

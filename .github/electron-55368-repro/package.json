@@ -1,0 +1,12 @@
+{
+  "name": "electron-55368-repro",
+  "private": true,
+  "description": "Standalone repro for electron/electron#55368 without testem",
+  "scripts": {
+    "test": "node run.js"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "qunit": "^3.0.0"
+  }
+}
