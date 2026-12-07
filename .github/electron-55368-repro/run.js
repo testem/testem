@@ -160,7 +160,13 @@ async function launch(port, i) {
     log(`run ${i}: ${await handleHang(child, i, start)}`);
   }
   child.kill();
+  // Don't wait forever for Electron to exit after SIGTERM.
+  const killTimer = setTimeout(() => {
+    log(`run ${i}: Electron still running 10s after SIGTERM, sending SIGKILL`);
+    child.kill('SIGKILL');
+  }, 10000);
   await exited;
+  clearTimeout(killTimer);
   return ok;
 }
 
