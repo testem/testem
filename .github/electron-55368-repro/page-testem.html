@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head>
+<title>electron#55368 repro (testem-like page)</title>
+<!-- Mirrors examples/electron/test.html: the page is written to a temp dir,
+     a <base> points back here, and QUnit loads from node_modules. -->
+<link rel="stylesheet" href="node_modules/qunit/qunit/qunit.css">
+<script>
+  window.getTestemId = function() {
+    var match = window.location.search.match(/[\?&]testemId=([^\?&]+)/);
+    return match ? match[1] : null;
+  }
+</script>
+<script src="node_modules/qunit/qunit/qunit.js"></script>
+<script src="http://localhost:__PORT__/remote.js"></script>
+<script src="local.js"></script>
+</head>
+<body>
+<div id="qunit"></div>
+<div id="qunit-fixture"></div>
+</body>
+</html>
