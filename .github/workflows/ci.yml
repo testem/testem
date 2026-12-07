@@ -73,22 +73,47 @@ jobs:
           command: npm test
       - run: sudo apt-get install -y libgtk2.0-0
         if: runner.os == 'Linux'
+      # Standalone repro for electron/electron#55368: Electron's default app
+      # with a file:// page, without testem. testem's Electron launches hang
+      # while the integration tests run, so the repro keeps launching in the
+      # background during them, and runs again afterwards. The variants move
+      # step by step toward testem's setup.
+      - name: Install Electron standalone repro
+        if: runner.os == 'macOS'
+        working-directory: .github/electron-55368-repro
+        run: |
+          npm install
+          npx install-electron
+      - name: Start Electron standalone repro in the background
+        if: runner.os == 'macOS'
+        working-directory: .github/electron-55368-repro
+        env:
+          VARIANT: bare
+          RUNS: 1000
+          STOP_FILE: ${{ runner.temp }}/repro-during.stop
+          ON_HANG: poke
+          SAMPLE_ON_HANG: '1'
+          ELECTRON_LOG_DIR: ${{ runner.temp }}/electron-logs/repro-during
+        run: |
+          nohup sh -c 'node run.js; echo $? > "$RUNNER_TEMP/repro-during.exit"' > "$RUNNER_TEMP/repro-during.log" 2>&1 &
       - name: npm run integration
         uses: GabrielBB/xvfb-action@v1.7
         env:
           ELECTRON_LOG_DIR: ${{ runner.os == 'macOS' && format('{0}/electron-logs', runner.temp) || '' }}
         with:
           run: npm run integration
-      # Standalone repro for electron/electron#55368: Electron's default app
-      # with a file:// page, without testem. It runs on the same runner as the
-      # integration tests, so a hang there shows whether this hangs too. The
-      # variants move step by step toward testem's setup.
-      - name: Install Electron standalone repro
+      # Fails if any background launch hung. A hang in progress takes up to
+      # ~90s to finish (wait, pokes, samples).
+      - name: 'Electron standalone repro: during integration'
         if: ${{ !cancelled() && runner.os == 'macOS' }}
-        working-directory: .github/electron-55368-repro
         run: |
-          npm install
-          npx install-electron
+          touch "$RUNNER_TEMP/repro-during.stop"
+          for i in $(seq 1 120); do
+            [ -f "$RUNNER_TEMP/repro-during.exit" ] && break
+            sleep 1
+          done
+          grep -v '^\[[0-9]*:' "$RUNNER_TEMP/repro-during.log" || true
+          exit "$(cat "$RUNNER_TEMP/repro-during.exit" 2>/dev/null || echo 1)"
       - name: 'Electron standalone repro: bare page'
         if: ${{ !cancelled() && runner.os == 'macOS' }}
         working-directory: .github/electron-55368-repro

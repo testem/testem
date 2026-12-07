@@ -7,6 +7,8 @@
 //
 // Environment:
 //   RUNS            launches (default 5)
+//   STOP_FILE       stop launching once this file exists (with a large RUNS,
+//                   to keep launching while something else runs)
 //   TIMEOUT_MS      time before a launch counts as hung (default 30000)
 //   ELECTRON_LOG_DIR  write Chromium's verbose log (--v=1) per launch here
 //   VARIANT         bare (default): a plain page. testem: the page structure
@@ -27,6 +29,7 @@ const { pathToFileURL } = require('url');
 
 const electronPath = require('electron');
 const RUNS = Number(process.env.RUNS || 5);
+const STOP_FILE = process.env.STOP_FILE;
 const TIMEOUT_MS = Number(process.env.TIMEOUT_MS || 30000);
 const LOG_DIR = process.env.ELECTRON_LOG_DIR;
 const VARIANT = process.env.VARIANT || 'bare';
@@ -165,10 +168,12 @@ server.listen(0, '127.0.0.1', async () => {
   const port = server.address().port;
   log(`Electron ${require('electron/package.json').version}, ${os.cpus().length} cores, ${RUNS} runs, variant ${VARIANT}, on hang: ${ON_HANG}`);
   let hung = 0;
-  for (let i = 1; i <= RUNS; i++) {
-    if (!(await launch(port, i))) hung++;
+  let runs = 0;
+  while (runs < RUNS && !(STOP_FILE && fs.existsSync(STOP_FILE))) {
+    runs++;
+    if (!(await launch(port, runs))) hung++;
   }
   server.close();
-  log(`${VARIANT}: ${hung} of ${RUNS} launches hung`);
+  log(`${VARIANT}: ${hung} of ${runs} launches hung`);
   process.exit(hung ? 1 : 0);
 });
