@@ -100,6 +100,40 @@ jobs:
           path: ${{ runner.temp }}/electron-logs
           if-no-files-found: ignore
 
+  # Standalone repro for electron/electron#55368: launches Electron's default
+  # app with a file:// page, without testem. The hang depends on the runner, so
+  # use several jobs per version. 44 is the control.
+  electron-repro:
+    strategy:
+      fail-fast: false
+      matrix:
+        electron: ['44.12.1', '45.6.1']
+        shard: [1, 2, 3, 4]
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .github/electron-55368-repro
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save electron@${{ matrix.electron }}
+      - run: npx install-electron
+      - run: sysctl -n hw.ncpu; sw_vers
+      - run: node run.js
+        env:
+          RUNS: 5
+          SAMPLE_ON_HANG: '1'
+          ELECTRON_LOG_DIR: ${{ runner.temp }}/electron-repro-logs
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: electron-repro-${{ matrix.electron }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/electron-repro-logs
+          if-no-files-found: ignore
+
   safari-smoke:
     name: safari-ci-smoke
     runs-on: macos-latest

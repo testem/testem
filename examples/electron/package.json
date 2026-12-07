@@ -1,6 +1,6 @@
 {
   "devDependencies": {
-    "electron": "^45.0.0",
+    "electron": "^45.6.1",
     "qunit": "^3.0.0"
   },
   "scripts": {
