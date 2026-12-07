@@ -95,6 +95,7 @@ jobs:
         env:
           VARIANT: bare
           RUNS: 3
+          ON_HANG: poke
           SAMPLE_ON_HANG: '1'
           ELECTRON_LOG_DIR: ${{ runner.temp }}/electron-logs/repro
         run: node run.js
@@ -104,6 +105,7 @@ jobs:
         env:
           VARIANT: testem
           RUNS: 3
+          ON_HANG: poke
           SAMPLE_ON_HANG: '1'
           ELECTRON_LOG_DIR: ${{ runner.temp }}/electron-logs/repro
         run: node run.js
