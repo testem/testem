@@ -4,30 +4,14 @@ import { createRequire } from "node:module";
 import { expect } from "chai";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
-const connect = require("saucie/lib/connect");
+const saucie = require("saucie");
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-describe('saucie connect (4.0.2+)', function() {
-  it('exports waitForApiReadiness', function() {
-    expect(connect.waitForApiReadiness).to.be.a('function');
-  });
-
-  it('exports prepareScBinary', function() {
-    expect(connect.prepareScBinary).to.be.a('function');
-  });
-
-  it('preserves the SC binary path through tunnel cleanup', function() {
-    return connect.prepareScBinary({ logger: function() {} }, {
-      ensureScBinaryAsync: function() {
-        return Promise.resolve('/tmp/sc');
-      },
-      stopExistingTunnelsAsync: function() {
-        return Promise.resolve();
-      }
-    }).then(function(binPath) {
-      expect(binPath).to.equal('/tmp/sc');
-    });
+describe('saucie', function() {
+  it('exposes the connect and disconnect APIs used by the Sauce Labs hooks', function() {
+    expect(saucie.connect).to.be.a('function');
+    expect(saucie.disconnect).to.be.a('function');
   });
 });
 

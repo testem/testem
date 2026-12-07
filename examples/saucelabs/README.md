@@ -17,7 +17,7 @@ Instructions
 Sauce Connect lifecycle
 -----------------------
 
-The `on_start` hook ([`saucie-connect.js`](saucie-connect.js)) uses saucie 4.0.2+ to:
+The `on_start` hook ([`saucie-connect.js`](saucie-connect.js)) uses saucie 5+ to:
 
 - start Sauce Connect detached so the tunnel survives hook exit
 - wait for local `/readyz` and Sauce Labs API `is_ready`
